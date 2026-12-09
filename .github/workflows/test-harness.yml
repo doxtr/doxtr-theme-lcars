@@ -1,0 +1,64 @@
+name: Test Harness
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-harness:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: false
+          swap-storage: true
+
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Pull container image
+        run: docker pull doxtr/reactor:latest
+
+      - name: Run LCARS full multi-format tests (HTML, EPUB, LuaLaTeX PDF)
+        env:
+          DOXTR_DEV_REPO_TOKEN: ${{ secrets.DOXTR_DEV_REPO_TOKEN }}
+        run: |
+          docker run --rm \
+            -e DOXTR_DEV_REPO_TOKEN \
+            -v ${{ github.workspace }}:/workspaces/docs \
+            -w /workspaces/docs \
+            doxtr/reactor:latest \
+            bash -c '
+              set -euo pipefail
+              if [ -n "${DOXTR_DEV_REPO_TOKEN:-}" ]; then
+                git config --global "url.https://x-access-token:${DOXTR_DEV_REPO_TOKEN}@github.com/doxtr/.insteadOf" "https://github.com/doxtr/"
+                pip install --force-reinstall --no-deps \
+                  "git+https://github.com/doxtr/doxtr-theme-core-dev.git@main" \
+                  "git+https://github.com/doxtr/doxtr-html-layout-core-dev.git@main" \
+                  "git+https://github.com/doxtr/doxtr-html-layout-lcars-dev.git@main" \
+                  "git+https://github.com/doxtr/doxtr-epub-layout-core-dev.git@main" \
+                  "git+https://github.com/doxtr/doxtr-epub-layout-lcars-dev.git@main" \
+                  "git+https://github.com/doxtr/doxtr-pdf-layout-core-dev.git@main" \
+                  "git+https://github.com/doxtr/doxtr-pdf-layout-lcars-dev.git@main"
+              else
+                pip install --upgrade \
+                  "doxtr-theme-core>=0.8.1" \
+                  "doxtr-html-layout-lcars>=0.1.0" \
+                  "doxtr-epub-layout-lcars>=0.1.0" \
+                  "doxtr-pdf-layout-lcars>=0.1.0"
+              fi
+              pip install -e /workspaces/docs
+              pip install pytest
+              if ! python -c "import sphinx_needs" 2>/dev/null; then pip install sphinx-needs; fi
+              python -m pytest tests/ -v --tb=short
+            '
