@@ -195,3 +195,36 @@ def test_lcars_with_lcars_layouts_when_installed(tmp_path: Path) -> None:
         assert app_ep.config.epub_theme == "doxtr_epub_lcars"
         assert "doxtr_epub_layout_lcars" in app_ep.extensions
         assert any(out_epub.glob("*.epub"))
+
+
+def test_lcars_navigation_defaults_and_tree_override(tmp_path: Path) -> None:
+    assert lcars_pkg.LCARS_HTML_OPTIONS["navigation_expand"] == "current"
+    assert lcars_pkg.LCARS_HTML_OPTIONS["navigation_layout"] == "split"
+    if importlib.util.find_spec("doxtr_html_layout_lcars") is None:
+        return
+
+    def _build(name: str, conf_extra: str) -> Path:
+        src = tmp_path / f"{name}_src"
+        out = tmp_path / f"{name}_out"
+        (src / "eco").mkdir(parents=True)
+        (src / "conf.py").write_text(
+            f'project = "LCARS Nav"\nextensions = ["doxtr_theme_lcars"]\n{conf_extra}\n',
+            encoding="utf-8",
+        )
+        (src / "index.rst").write_text("Root\n====\n\n.. toctree::\n   :maxdepth: 2\n\n   eco/index\n", encoding="utf-8")
+        (src / "eco" / "index.rst").write_text("Bundled Ecosystem\n=================\n\n.. toctree::\n   :maxdepth: 2\n\n   needs\n", encoding="utf-8")
+        (src / "eco" / "needs.rst").write_text("sphinx-needs\n============\n\nNeeds body.\n", encoding="utf-8")
+        Sphinx(str(src), str(src), str(out), str(tmp_path / f"{name}_dt"), buildername="html", freshenv=True).build()
+        return out
+
+    out_def = _build("lcars_def", "")
+    def_eco = (out_def / "eco" / "index.html").read_text(encoding="utf-8")
+    assert 'data-nav-expand="current"' in def_eco
+    assert 'data-nav-layout="split"' in def_eco
+    assert "doxtr-split-nav" in def_eco
+
+    out_tree = _build("lcars_tree", 'doxtr_navigation_layout = "tree"\n')
+    tree_html = (out_tree / "eco" / "needs.html").read_text(encoding="utf-8")
+    assert 'data-nav-layout="tree"' in tree_html
+    assert "doxtr-split-nav" not in tree_html
+

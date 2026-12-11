@@ -23,7 +23,7 @@ from doxtr_theme_core import (
     setup_brand_theme,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = PACKAGE_DIR / "assets"
@@ -208,7 +208,8 @@ LCARS_HTML_OPTIONS: dict[str, Any] = {
     "show_toc": True,
     "show_nav": True,
     "navigation_depth": 4,
-    "navigation_expand": "current_subtree",
+    "navigation_expand": "current",
+    "navigation_layout": "split",
     "color_scheme_toggle": True,
     "color_scheme_shortcut": "t",
     "show_full_width_toggle": True,
